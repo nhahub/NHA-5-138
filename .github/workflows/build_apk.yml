@@ -14,6 +14,8 @@ on:
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
 
@@ -48,8 +50,23 @@ jobs:
             --dart-define=AI_BASE_URL="$AI_URL" \
             --dart-define=TIMEZONE=Africa/Cairo
 
+      - name: Rename APK for Release
+        run: cp dawem/build/app/outputs/flutter-apk/app-release.apk dawem/build/app/outputs/flutter-apk/dawem-android.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: dawem-android-apk
-          path: dawem/build/app/outputs/flutter-apk/app-release.apk
+          path: dawem/build/app/outputs/flutter-apk/dawem-android.apk
+
+      - name: Publish Public GitHub Release
+        if: github.ref == 'refs/heads/main'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: Dawem Android App (Latest)
+          body: |
+            Download **`dawem-android.apk`** below and install it on your Android phone.
+            Connected live to `https://dawem-app.vercel.app`.
+          files: dawem/build/app/outputs/flutter-apk/dawem-android.apk
+          make_latest: true
