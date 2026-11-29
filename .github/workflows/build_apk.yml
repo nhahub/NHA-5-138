@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       ai_base_url:
-        description: "Public URL of your deployed dawem-ai backend (e.g. https://user-dawem.hf.space)"
+        description: "Public URL of your deployed dawem-ai backend (e.g. https://dawem-app.vercel.app)"
         required: false
-        default: "http://10.0.2.2:8000"
+        default: "https://dawem-app.vercel.app"
   push:
     branches:
       - main
@@ -42,7 +42,7 @@ jobs:
           SECRET_URL: ${{ secrets.DAWEM_AI_BASE_URL }}
           VAR_URL: ${{ vars.DAWEM_AI_BASE_URL }}
         run: |
-          AI_URL="${INPUT_URL:-${VAR_URL:-${SECRET_URL:-http://10.0.2.2:8000}}}"
+          AI_URL="${INPUT_URL:-${VAR_URL:-${SECRET_URL:-https://dawem-app.vercel.app}}}"
           flutter build apk --release \
             --dart-define=API_MODE=demo \
             --dart-define=AI_BASE_URL="$AI_URL" \
