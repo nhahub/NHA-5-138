@@ -3,15 +3,7 @@
   "functions": {
     "api/index.py": {
       "maxDuration": 60,
-      "includeFiles": "dawem/dawem-ai/dawem_ai/**"
+      "includeFiles": "dawem/dawem-ai/**"
     }
-  },
-  "rewrites": [
-    { "source": "/health", "destination": "/api/index" },
-    { "source": "/local/(.*)", "destination": "/api/index" },
-    { "source": "/files/(.*)", "destination": "/api/index" },
-    { "source": "/files", "destination": "/api/index" },
-    { "source": "/plans/(.*)", "destination": "/api/index" },
-    { "source": "/quizzes/(.*)", "destination": "/api/index" }
-  ]
+  }
 }
