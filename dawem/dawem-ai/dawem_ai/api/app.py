@@ -100,7 +100,8 @@ def create_app(
         )
 
     register_exception_handlers(application)
-    db_path = ":memory:" if services is not None else os.environ.get("LOCAL_DB_PATH", "./.dawem_local.db")
+    default_db = "/tmp/dawem_local.db" if os.environ.get("VERCEL") else "./.dawem_local.db"
+    db_path = ":memory:" if services is not None else os.environ.get("LOCAL_DB_PATH", default_db)
     application.state.local_store = LocalStore(db_path)
     application.include_router(public)
     application.include_router(protected)

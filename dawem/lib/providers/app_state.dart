@@ -296,14 +296,32 @@ class AppState extends ChangeNotifier {
   }
 
   static const _sessionKey = 'currentUser_v1';
+  static String _localStateKey(String userId) => 'dawem_local_state_v1_$userId';
 
   Future<void> _saveUserDemoState() async {
     if (!_apiService.config.isDemo || _user.userId.isEmpty) return;
+    final snapshot = _apiService.exportDemoState();
     try {
-      await _apiService.saveDemoState(_user.userId, _apiService.exportDemoState());
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_localStateKey(_user.userId), jsonEncode(snapshot));
+    } catch (_) {}
+    try {
+      await _apiService.saveDemoState(_user.userId, snapshot);
     } on ApiException {
-      // Best-effort sync; keep UI responsive if the local server is temporarily unreachable.
+      // Best-effort sync; keep UI responsive if the server is temporarily unreachable.
     }
+  }
+
+  Future<Map<String, dynamic>> _loadLocalFallbackState(String userId) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_localStateKey(userId));
+      if (raw != null && raw.isNotEmpty) {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) return Map<String, dynamic>.from(decoded);
+      }
+    } catch (_) {}
+    return <String, dynamic>{};
   }
 
   Future<void> _initializeData() async {
@@ -311,7 +329,7 @@ class AppState extends ChangeNotifier {
     _goals = [];
     _activeGoal = null;
 
-    // استرجاع جلسة المستخدم ثم جلب بياناته من قاعدة البيانات (SQLite)
+    // استرجاع جلسة المستخدم ثم جلب بياناته من قاعدة البيانات أو الكاش المحلي على الجهاز
     final prefs = await SharedPreferences.getInstance();
     final rawSession = prefs.getString(_sessionKey);
     if (rawSession != null && rawSession.isNotEmpty) {
@@ -324,19 +342,21 @@ class AppState extends ChangeNotifier {
           final cachedAvatar = decoded['avatarBase64'] as String?;
           if (userId.isNotEmpty) {
             if (_apiService.config.isDemo) {
+              final localSaved = await _loadLocalFallbackState(userId);
               try {
                 final sessionData = await _apiService.fetchDemoSessionData(userId);
                 final rawState = sessionData['state'];
-                final savedState = rawState is Map ? Map<String, dynamic>.from(rawState) : <String, dynamic>{};
+                final remoteState = rawState is Map ? Map<String, dynamic>.from(rawState) : <String, dynamic>{};
+                final savedState = remoteState.isNotEmpty ? remoteState : localSaved;
                 final avatar = (sessionData['avatar_base64'] as String?) ?? cachedAvatar;
                 _apiService.switchDemoUser(userId, savedState: savedState);
                 _isLoggedIn = true;
                 _user = UserModel(userId: userId, name: storedName, email: storedEmail, avatarBase64: avatar);
               } on ApiException catch (e) {
-                if (e.statusCode == 404) {
+                if (e.statusCode == 404 && localSaved.isEmpty) {
                   await prefs.remove(_sessionKey);
                 } else {
-                  _apiService.switchDemoUser(userId);
+                  _apiService.switchDemoUser(userId, savedState: localSaved);
                   _isLoggedIn = true;
                   _user = UserModel(userId: userId, name: storedName, email: storedEmail, avatarBase64: cachedAvatar);
                 }

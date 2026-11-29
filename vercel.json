@@ -1,0 +1,16 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 60
+    }
+  },
+  "rewrites": [
+    { "source": "/health", "destination": "/api/index" },
+    { "source": "/local/(.*)", "destination": "/api/index" },
+    { "source": "/files/(.*)", "destination": "/api/index" },
+    { "source": "/files", "destination": "/api/index" },
+    { "source": "/plans/(.*)", "destination": "/api/index" },
+    { "source": "/quizzes/(.*)", "destination": "/api/index" }
+  ]
+}

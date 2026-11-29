@@ -135,13 +135,15 @@ def build_provider_from_env() -> AiProvider:
 
 def _build_chunk_store_from_env():
     backend = os.environ.get("CHUNK_STORE_BACKEND", "").strip().lower()
+    default_db = "/tmp/dawem_local.db" if os.environ.get("VERCEL") else "./.dawem_local.db"
+    sqlite_path = os.environ.get("CHUNKS_DB_PATH") or os.environ.get("LOCAL_DB_PATH", default_db)
     if backend == "sqlite":
-        return SQLiteChunkStore(os.environ.get("CHUNKS_DB_PATH") or os.environ.get("LOCAL_DB_PATH", "./.dawem_local.db"))
+        return SQLiteChunkStore(sqlite_path)
     if backend != "chroma":
         try:
             import chromadb  # noqa: F401
         except ImportError:
-            return SQLiteChunkStore(os.environ.get("CHUNKS_DB_PATH") or os.environ.get("LOCAL_DB_PATH", "./.dawem_local.db"))
+            return SQLiteChunkStore(sqlite_path)
     return ChromaChunkStore(os.environ.get("CHROMA_PERSIST_DIR", "./.chroma"))
 
 
