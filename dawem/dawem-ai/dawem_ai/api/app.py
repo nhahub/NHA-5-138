@@ -55,7 +55,14 @@ def create_app(
     @asynccontextmanager
     async def lifespan(application: FastAPI):
         if application.state.services is None:
-            application.state.services = await asyncio.to_thread(build_services_from_env)
+            try:
+                application.state.services = await asyncio.to_thread(build_services_from_env)
+            except Exception as exc:
+                if not os.environ.get("VERCEL"):
+                    raise
+                err_msg = f"{type(exc).__name__}: {exc}"
+                logger.warning("Serverless AI services deferred: %s", err_msg)
+                application.state.startup_error = err_msg
         yield
 
     application = FastAPI(title="Dawem AI", version="1.0.0", lifespan=lifespan)

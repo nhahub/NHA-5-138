@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from dawem_ai.api.errors import InvalidRequestError, PayloadTooLargeError, UnauthorizedError
 from dawem_ai.api.schemas import HealthResponse, IndexNotesRequest, IndexResponse, IndexS3Request
 from dawem_ai.api.services import Services
-from dawem_ai.exceptions import UnsupportedFileTypeError
+from dawem_ai.exceptions import ProviderUnavailableError, UnsupportedFileTypeError
 from dawem_ai.ingestion.loaders import SUPPORTED_EXTENSIONS
 from dawem_ai.schemas.contracts import ErrorResponse, Quiz, QuizRequest, StudyPlan, StudyPlanRequest
 
@@ -19,7 +19,12 @@ _READ_BLOCK = 1024 * 1024
 
 
 def get_services(request: Request) -> Services:
-    return request.app.state.services
+    svc = getattr(request.app.state, "services", None)
+    if svc is None:
+        raise ProviderUnavailableError(
+            getattr(request.app.state, "startup_error", "AI services are not configured")
+        )
+    return svc
 
 
 async def require_api_key(request: Request, x_api_key: str | None = Header(default=None)):
@@ -41,7 +46,9 @@ protected = APIRouter(dependencies=[Depends(require_api_key)])
 async def health(request: Request):
     """Readiness: 200 once the services (vector store, embedder, providers) are wired."""
     if getattr(request.app.state, "services", None) is None:
-        return JSONResponse(status_code=503, content={"status": "starting"})
+        startup_error = getattr(request.app.state, "startup_error", None)
+        body = {"status": "starting"} if not startup_error else {"status": "degraded", "detail": startup_error}
+        return JSONResponse(status_code=503, content=body)
     return HealthResponse(status="ok")
 
 
