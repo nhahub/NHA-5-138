@@ -1,0 +1,15 @@
+.env
+.env.*
+!.env.example
+.chroma/
+*.db
+__pycache__/
+*.pyc
+.pytest_cache/
+venv/
+.venv/
+tests/
+test.py
+1786d762-*
+chroma.sqlite3
+v

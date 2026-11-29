@@ -1,0 +1,32 @@
+# Secrets & local databases (NEVER commit)
+.env
+.env.*
+!.env.example
+dawem/.env
+dawem/dawem-ai/.env
+*.db
+*.sqlite3
+.chroma/
+dawem/dawem-ai/1786d762-*
+dawem/dawem-ai/v
+dawem/dawem-ai/test.py
+
+# Python & IDE caches
+__pycache__/
+*.pyc
+.pytest_cache/
+venv/
+.venv/
+.idea/
+.vscode/
+
+# Flutter build & tool caches (keep dawem/dawem-ai/web_dist for single-URL cloud serving)
+dawem/.dart_tool/
+dawem/.flutter-plugins-dependencies
+dawem/.pub-cache/
+dawem/.pub/
+dawem/build/
+dawem/coverage/
+dawem/android/app/debug
+dawem/android/app/profile
+dawem/android/app/release
