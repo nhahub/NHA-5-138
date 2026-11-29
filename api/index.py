@@ -1,5 +1,6 @@
 """Vercel ASGI entrypoint for dawem-ai (lightweight cloud mode)."""
 
+import logging
 import os
 import sys
 from pathlib import Path
@@ -19,6 +20,8 @@ os.environ.setdefault("DAWEM_CORS_ORIGINS", "*")
 from dawem_ai.api.app import app  # noqa: E402
 from dawem_ai.api.services import build_services_from_env  # noqa: E402
 
+_logger = logging.getLogger(__name__)
+
 if app.state.services is None and any(
     os.environ.get(k, "").strip()
     for k in (
@@ -30,4 +33,7 @@ if app.state.services is None and any(
         "OPENROUTER_API_KEYS",
     )
 ):
-    app.state.services = build_services_from_env()
+    try:
+        app.state.services = build_services_from_env()
+    except Exception as exc:
+        _logger.warning("Deferred services initialization on import: %s", type(exc).__name__)

@@ -27,19 +27,30 @@ def _utc_now() -> str:
 
 def _hash_password(password: str, salt: bytes | None = None) -> str:
     salt_bytes = salt if salt is not None else os.urandom(16)
-    digest = hashlib.scrypt(password.encode("utf-8"), salt=salt_bytes, n=16384, r=8, p=1)
-    return f"{salt_bytes.hex()}:{digest.hex()}"
+    if hasattr(hashlib, "scrypt"):
+        try:
+            digest = hashlib.scrypt(password.encode("utf-8"), salt=salt_bytes, n=16384, r=8, p=1)
+            return f"{salt_bytes.hex()}:{digest.hex()}"
+        except (ValueError, AttributeError):
+            pass
+    digest = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt_bytes, 100_000)
+    return f"pbkdf2:{salt_bytes.hex()}:{digest.hex()}"
 
 
 def _verify_password(password: str, stored: str) -> bool:
     try:
+        if stored.startswith("pbkdf2:"):
+            _, salt_hex, hash_hex = stored.split(":", 2)
+            expected = bytes.fromhex(hash_hex)
+            actual = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt_hex), 100_000)
+            return hmac.compare_digest(actual, expected)
         salt_hex, hash_hex = stored.split(":", 1)
         expected = bytes.fromhex(hash_hex)
         actual = hashlib.scrypt(
             password.encode("utf-8"), salt=bytes.fromhex(salt_hex), n=16384, r=8, p=1
         )
         return hmac.compare_digest(actual, expected)
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, AttributeError):
         return False
 
 
