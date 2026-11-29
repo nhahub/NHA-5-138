@@ -2,16 +2,16 @@ name: Infrastructure CI/CD
 
 on:
   push:
-    branches: [main, feature/devops-infra, feature/devops-phase2]
+    branches: [main, feature/devops-infra, feature/devops-phase2, feature/devops-ci-aws]
     paths:
-      - "infrastructure/**"
-      - "backend/**"
+      - "dawem/infrastructure/**"
+      - "dawem/backend/**"
       - ".github/workflows/infrastructure-ci.yml"
   pull_request:
     branches: [main]
     paths:
-      - "infrastructure/**"
-      - "backend/**"
+      - "dawem/infrastructure/**"
+      - "dawem/backend/**"
       - ".github/workflows/infrastructure-ci.yml"
   workflow_dispatch:
     inputs:
@@ -34,6 +34,10 @@ on:
         description: "Email for CloudWatch alarm notifications (leave empty to skip)"
         type: string
         default: ""
+      aiServiceUrl:
+        description: "Public URL of dawem-ai service"
+        type: string
+        default: "https://dawem-app.vercel.app"
 
 jobs:
   validate:
@@ -49,28 +53,31 @@ jobs:
           node-version: "24"
           cache: "npm"
           cache-dependency-path: |
-            backend/package-lock.json
-            infrastructure/package-lock.json
+            dawem/backend/package-lock.json
+            dawem/infrastructure/package-lock.json
 
       - name: Install backend dependencies
-        working-directory: backend
+        working-directory: dawem/backend
         run: npm ci
 
       - name: Install infrastructure dependencies
-        working-directory: infrastructure
+        working-directory: dawem/infrastructure
         run: npm ci
 
       - name: Run TypeScript typecheck
-        working-directory: infrastructure
+        working-directory: dawem/infrastructure
         run: npm run typecheck
 
       - name: Run CDK unit tests
-        working-directory: infrastructure
+        working-directory: dawem/infrastructure
         run: npm test
 
       - name: Synthesize CloudFormation template
-        working-directory: infrastructure
-        run: npx cdk synth --quiet
+        working-directory: dawem/infrastructure
+        env:
+          CDK_DEFAULT_ACCOUNT: "123456789012"
+          CDK_DEFAULT_REGION: eu-north-1
+        run: npx cdk synth -c stage=dev --quiet
 
   deploy:
     name: Deploy to AWS
@@ -90,8 +97,8 @@ jobs:
           node-version: "24"
           cache: "npm"
           cache-dependency-path: |
-            backend/package-lock.json
-            infrastructure/package-lock.json
+            dawem/backend/package-lock.json
+            dawem/infrastructure/package-lock.json
 
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
@@ -100,24 +107,27 @@ jobs:
           aws-region: eu-north-1
 
       - name: Install backend dependencies
-        working-directory: backend
+        working-directory: dawem/backend
         run: npm ci
 
       - name: Install infrastructure dependencies
-        working-directory: infrastructure
+        working-directory: dawem/infrastructure
         run: npm ci
 
       - name: Deploy CDK Stack
-        working-directory: infrastructure
+        working-directory: dawem/infrastructure
         env:
           STAGE: ${{ inputs.stage }}
           ALLOWED_ORIGIN: ${{ inputs.allowedOrigin }}
           ALERT_EMAIL: ${{ inputs.alertEmail }}
-          AI_SERVICE_URL: ${{ secrets.AI_SERVICE_URL }}
+          AI_SERVICE_URL: ${{ inputs.aiServiceUrl || secrets.AI_SERVICE_URL }}
           AI_SERVICE_API_KEY: ${{ secrets.AI_SERVICE_API_KEY }}
         run: |
           ARGS=(-c "stage=$STAGE" -c "allowedOrigin=$ALLOWED_ORIGIN")
           if [ -n "$ALERT_EMAIL" ]; then
             ARGS+=(-c "alertEmail=$ALERT_EMAIL")
+          fi
+          if [ -n "$AI_SERVICE_URL" ]; then
+            ARGS+=(-c "aiServiceUrl=$AI_SERVICE_URL")
           fi
           npx cdk deploy --all --require-approval never "${ARGS[@]}"

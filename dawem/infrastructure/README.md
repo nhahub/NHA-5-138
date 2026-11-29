@@ -24,14 +24,15 @@ Serverless AWS infrastructure for **Dawem** (internally still named `streakly` i
 - Dependencies installed in both `backend/` and `infrastructure/`:
 
 ```bash
-cd backend && npm ci
+cd dawem/backend && npm ci
 cd ../infrastructure && npm ci
+```
 
 ## AI service routes
 
 `/files/index`, `/files/index-s3`, `/files/index-notes`, `GET /files`, `DELETE /files/{fileId}`,
 `/plans/generate`, `/quizzes/generate` and `/quizzes/{quizId}/submit` are Lambda proxies to dawem-ai
 (`backend/functions/ai/handler.ts`). Configure with `AI_SERVICE_URL` / `AI_SERVICE_API_KEY` (environment
-variables or `-c aiServiceUrl=... -c aiServiceApiKey=...`) at deploy time. Lambda timeout is 29 s and the AI
+variables or `-c aiServiceUrl=https://dawem-app.vercel.app -c aiServiceApiKey=...`) at deploy time. Lambda timeout is 29 s and the AI
 client gives up at 25 s because HTTP API integrations are limited to 30 s. The `AiConfigured` stack output
 shows whether a URL was supplied. See the root `README.md` for the full flow.

@@ -30,3 +30,10 @@ dawem/coverage/
 dawem/android/app/debug
 dawem/android/app/profile
 dawem/android/app/release
+
+# Node.js & AWS CDK build artifacts
+node_modules/
+**/node_modules/
+dawem/infrastructure/cdk.out/
+dawem/infrastructure/dist/
+dawem/backend/dist/
