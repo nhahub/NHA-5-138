@@ -35,5 +35,6 @@ dawem/android/app/release
 node_modules/
 **/node_modules/
 dawem/infrastructure/cdk.out/
+dawem/infrastructure/.lambda-py-cache/
 dawem/infrastructure/dist/
 dawem/backend/dist/

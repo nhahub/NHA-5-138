@@ -1,9 +1,29 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "functions": {
-    "api/index.py": {
-      "maxDuration": 60,
-      "includeFiles": "dawem/dawem-ai/**"
+  "rewrites": [
+    {
+      "source": "/health",
+      "destination": "https://e52m6wv3vnsjmkmfskyztwrteu0alytv.lambda-url.eu-north-1.on.aws/health"
+    },
+    {
+      "source": "/local/:path*",
+      "destination": "https://e52m6wv3vnsjmkmfskyztwrteu0alytv.lambda-url.eu-north-1.on.aws/local/:path*"
+    },
+    {
+      "source": "/files",
+      "destination": "https://e52m6wv3vnsjmkmfskyztwrteu0alytv.lambda-url.eu-north-1.on.aws/files"
+    },
+    {
+      "source": "/files/:path*",
+      "destination": "https://e52m6wv3vnsjmkmfskyztwrteu0alytv.lambda-url.eu-north-1.on.aws/files/:path*"
+    },
+    {
+      "source": "/plans/:path*",
+      "destination": "https://e52m6wv3vnsjmkmfskyztwrteu0alytv.lambda-url.eu-north-1.on.aws/plans/:path*"
+    },
+    {
+      "source": "/quizzes/:path*",
+      "destination": "https://e52m6wv3vnsjmkmfskyztwrteu0alytv.lambda-url.eu-north-1.on.aws/quizzes/:path*"
     }
-  }
+  ]
 }

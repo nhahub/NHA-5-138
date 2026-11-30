@@ -147,4 +147,15 @@ describe("StreaklyStack", () => {
       Endpoint: "devops@streakly.app",
     });
   });
+
+  test("deploys the Python 3.12 DawemAiService Lambda with an HTTPS Function URL", () => {
+    template.hasResourceProperties("AWS::Lambda::Function", {
+      Runtime: "python3.12",
+      Handler: "lambda_handler.handler",
+      Timeout: 120,
+    });
+    template.hasResourceProperties("AWS::Lambda::Url", {
+      AuthType: "NONE",
+    });
+  });
 });

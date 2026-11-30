@@ -2,7 +2,7 @@ name: Infrastructure CI/CD
 
 on:
   push:
-    branches: [main, feature/devops-infra, feature/devops-phase2, feature/devops-ci-aws]
+    branches: [main, feature/devops-infra, feature/devops-phase2, feature/devops-ci-aws, feature/devops-aws-infra]
     paths:
       - "dawem/infrastructure/**"
       - "dawem/backend/**"
@@ -35,9 +35,9 @@ on:
         type: string
         default: ""
       aiServiceUrl:
-        description: "Public URL of dawem-ai service"
+        description: "Optional external dawem-ai URL override (leave empty to use the stack's AWS Lambda Function URL)"
         type: string
-        default: "https://dawem-app.vercel.app"
+        default: ""
 
 jobs:
   validate:
@@ -55,6 +55,11 @@ jobs:
           cache-dependency-path: |
             dawem/backend/package-lock.json
             dawem/infrastructure/package-lock.json
+
+      - name: Setup Python 3.12 (for DawemAiService Lambda bundle)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
 
       - name: Install backend dependencies
         working-directory: dawem/backend
@@ -100,6 +105,11 @@ jobs:
             dawem/backend/package-lock.json
             dawem/infrastructure/package-lock.json
 
+      - name: Setup Python 3.12 (for DawemAiService Lambda bundle)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Configure AWS credentials
         uses: aws-actions/configure-aws-credentials@v4
         with:
@@ -122,6 +132,9 @@ jobs:
           ALERT_EMAIL: ${{ inputs.alertEmail }}
           AI_SERVICE_URL: ${{ inputs.aiServiceUrl || secrets.AI_SERVICE_URL }}
           AI_SERVICE_API_KEY: ${{ secrets.AI_SERVICE_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
         run: |
           ARGS=(-c "stage=$STAGE" -c "allowedOrigin=$ALLOWED_ORIGIN")
           if [ -n "$ALERT_EMAIL" ]; then

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, feature/devops-ci-aws]
+    branches: [main, feature/devops-ci-aws, feature/devops-aws-infra]
   pull_request:
     branches: [main]
 
@@ -37,6 +37,9 @@ jobs:
           cache-dependency-path: |
             dawem/backend/package-lock.json
             dawem/infrastructure/package-lock.json
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - run: npm ci
         working-directory: dawem/backend
       - run: npm ci
