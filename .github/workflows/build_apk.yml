@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       ai_base_url:
-        description: "Public URL of your deployed dawem-ai backend (e.g. https://dawem-app.vercel.app)"
+        description: "Public URL of your deployed dawem-ai backend on AWS"
         required: false
-        default: "https://dawem-app.vercel.app"
+        default: "https://e52m6wv3vnsjmkmfskyztwrteu0alytv.lambda-url.eu-north-1.on.aws"
   push:
     branches:
       - main
@@ -44,7 +44,7 @@ jobs:
           SECRET_URL: ${{ secrets.DAWEM_AI_BASE_URL }}
           VAR_URL: ${{ vars.DAWEM_AI_BASE_URL }}
         run: |
-          AI_URL="${INPUT_URL:-${VAR_URL:-${SECRET_URL:-https://dawem-app.vercel.app}}}"
+          AI_URL="${INPUT_URL:-${VAR_URL:-${SECRET_URL:-https://e52m6wv3vnsjmkmfskyztwrteu0alytv.lambda-url.eu-north-1.on.aws}}}"
           flutter build apk --release \
             --dart-define=API_MODE=demo \
             --dart-define=AI_BASE_URL="$AI_URL" \
@@ -67,6 +67,6 @@ jobs:
           name: Dawem Android App (Latest)
           body: |
             Download **`dawem-android.apk`** below and install it on your Android phone.
-            Connected live to `https://dawem-app.vercel.app`.
+            Connected live to AWS Serverless Backend (`eu-north-1`).
           files: dawem/build/app/outputs/flutter-apk/dawem-android.apk
           make_latest: true

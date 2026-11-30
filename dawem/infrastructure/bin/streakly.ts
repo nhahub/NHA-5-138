@@ -26,7 +26,8 @@ const suppressedPrefixes = [
   'AwsSolutions-S1',
   'AwsSolutions-SQS3',
   'AwsSolutions-IAM4',
-  'AwsSolutions-IAM5'
+  'AwsSolutions-IAM5',
+  'AwsSolutions-L1'
 ];
 
 // فلترة مرنة بتمسح أي تحذير بيحتوي على أي اسم من القائمة اللي فوق

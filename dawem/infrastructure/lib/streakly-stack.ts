@@ -1,3 +1,6 @@
+import { execFileSync } from "node:child_process";
+import * as crypto from "node:crypto";
+import * as fs from "node:fs";
 import * as path from "node:path";
 import * as cdk from "aws-cdk-lib";
 import { Construct } from "constructs";
@@ -41,6 +44,14 @@ export class StreaklyStack extends cdk.Stack {
     // Without a URL the AI routes still exist and answer 503 AI_NOT_CONFIGURED.
     const aiServiceUrl: string = this.node.tryGetContext("aiServiceUrl") ?? process.env.AI_SERVICE_URL ?? "";
     const aiServiceApiKey: string = this.node.tryGetContext("aiServiceApiKey") ?? process.env.AI_SERVICE_API_KEY ?? "";
+    const geminiApiKey: string = this.node.tryGetContext("geminiApiKey") ?? process.env.GEMINI_API_KEY ?? "";
+    const geminiModel: string =
+      this.node.tryGetContext("geminiModel") ?? process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
+    const groqApiKey: string = this.node.tryGetContext("groqApiKey") ?? process.env.GROQ_API_KEY ?? "";
+    const openrouterApiKey: string =
+      this.node.tryGetContext("openrouterApiKey") ?? process.env.OPENROUTER_API_KEY ?? "";
+    const activeLlmProvider: string =
+      this.node.tryGetContext("activeLlmProvider") ?? process.env.ACTIVE_LLM_PROVIDER ?? "auto";
 
     cdk.Tags.of(this).add("Project", "Streakly");
     cdk.Tags.of(this).add("Stage", props.stage);
@@ -159,12 +170,137 @@ export class StreaklyStack extends cdk.Stack {
     const challengesList = fn("ChallengesList", "functions/challenges/handler.ts", "list");
     const devicesRegister = fn("DevicesRegister", "functions/devices/handler.ts", "register");
     const devicesUnregister = fn("DevicesUnregister", "functions/devices/handler.ts", "unregister");
+    // ---- Dawem AI FastAPI Service (Serverless Python 3.12 Lambda + HTTPS Function URL) ----
+    const dawemAiRoot = path.join(__dirname, "..", "..", "dawem-ai");
+    const reqFile = path.join(dawemAiRoot, "requirements-lambda.txt");
+    const dawemAiCode = lambda.Code.fromAsset(dawemAiRoot, {
+      exclude: [
+        ".venv/**",
+        "venv/**",
+        ".chroma/**",
+        "__pycache__/**",
+        "*.pyc",
+        ".pytest_cache/**",
+        "tests/**",
+        "web_dist/**",
+        "*.db",
+        "*.sqlite3",
+        ".env",
+        ".env.*",
+      ],
+      bundling: {
+        image: lambda.Runtime.PYTHON_3_12.bundlingImage,
+        local: {
+          tryBundle(outputDir: string): boolean {
+            if (process.env.JEST_WORKER_ID) {
+              fs.copyFileSync(path.join(dawemAiRoot, "lambda_handler.py"), path.join(outputDir, "lambda_handler.py"));
+              return true;
+            }
+            const reqHash = crypto.createHash("sha256").update(fs.readFileSync(reqFile)).digest("hex").slice(0, 16);
+            const cacheDir = path.join(__dirname, "..", ".lambda-py-cache", reqHash);
+            const marker = path.join(cacheDir, ".complete");
+            if (!fs.existsSync(marker)) {
+              fs.rmSync(cacheDir, { recursive: true, force: true });
+              fs.mkdirSync(cacheDir, { recursive: true });
+              const pyCandidates = process.platform === "win32" ? ["python", "py"] : ["python3", "python"];
+              let installed = false;
+              for (const pyCmd of pyCandidates) {
+                try {
+                  execFileSync(
+                    pyCmd,
+                    [
+                      "-m",
+                      "pip",
+                      "install",
+                      "--platform",
+                      "manylinux2014_x86_64",
+                      "--platform",
+                      "manylinux_2_17_x86_64",
+                      "--platform",
+                      "manylinux_2_28_x86_64",
+                      "--implementation",
+                      "cp",
+                      "--python-version",
+                      "3.12",
+                      "--only-binary=:all:",
+                      "--target",
+                      cacheDir,
+                      "-q",
+                      "-r",
+                      reqFile,
+                    ],
+                    { stdio: "inherit" }
+                  );
+                  installed = true;
+                  break;
+                } catch {
+                  // try next Python binary candidate
+                }
+              }
+              if (!installed) return false;
+              fs.writeFileSync(marker, "ok");
+            }
+            fs.cpSync(cacheDir, outputDir, {
+              recursive: true,
+              filter: (src) => path.basename(src) !== ".complete",
+            });
+            fs.cpSync(path.join(dawemAiRoot, "dawem_ai"), path.join(outputDir, "dawem_ai"), {
+              recursive: true,
+              filter: (src) => !src.includes("__pycache__") && !src.endsWith(".pyc"),
+            });
+            fs.copyFileSync(path.join(dawemAiRoot, "lambda_handler.py"), path.join(outputDir, "lambda_handler.py"));
+            return true;
+          },
+        },
+      },
+    });
+
+    const dawemAiService = new lambda.Function(this, "DawemAiService", {
+      runtime: lambda.Runtime.PYTHON_3_12,
+      architecture: lambda.Architecture.X86_64,
+      code: dawemAiCode,
+      handler: "lambda_handler.handler",
+      memorySize: 1024,
+      timeout: cdk.Duration.minutes(2),
+      tracing: lambda.Tracing.ACTIVE,
+      environment: {
+        VERCEL: "1",
+        STORAGE_BACKEND: "aws",
+        DYNAMODB_TABLE: table.tableName,
+        FILES_BUCKET: filesBucket.bucketName,
+        ACTIVE_LLM_PROVIDER: activeLlmProvider,
+        GEMINI_API_KEY: geminiApiKey,
+        GEMINI_MODEL: geminiModel,
+        GROQ_API_KEY: groqApiKey,
+        OPENROUTER_API_KEY: openrouterApiKey,
+        DAWEM_AI_API_KEY: aiServiceApiKey,
+        EMBEDDER_BACKEND: "gemini",
+        RELEVANCE_THRESHOLD: "0.15",
+        CHUNK_STORE_BACKEND: "sqlite",
+        LOCAL_DB_PATH: "/tmp/dawem_local.db",
+        CHUNKS_DB_PATH: "/tmp/dawem_chunks.db",
+        DAWEM_CORS_ORIGINS: allowedOrigin,
+        DAWEM_S3_ALLOWED_BUCKETS: filesBucket.bucketName,
+      },
+      logGroup: new logs.LogGroup(this, "DawemAiServiceLogs", {
+        retention: logs.RetentionDays.ONE_MONTH,
+        removalPolicy: removal,
+      }),
+    });
+    table.grantReadWriteData(dawemAiService);
+    filesBucket.grantReadWrite(dawemAiService);
+
+    const dawemAiFunctionUrl = dawemAiService.addFunctionUrl({
+      authType: lambda.FunctionUrlAuthType.NONE,
+    });
+    const effectiveAiServiceUrl = aiServiceUrl || dawemAiFunctionUrl.url;
+
     // ---- AI proxy / orchestration (calls dawem-ai, persists plans, files and quizzes) ----
     // HTTP APIs cut integrations off at 30 s: the AI client gives up at 25 s and the Lambda at 29 s.
     const aiEnv = {
       TABLE_NAME: table.tableName,
       PLATFORM_APP_ARN: platformAppArn ?? "",
-      AI_SERVICE_URL: aiServiceUrl,
+      AI_SERVICE_URL: effectiveAiServiceUrl,
       AI_SERVICE_API_KEY: aiServiceApiKey,
       AI_TIMEOUT_MS: "25000",
       FILES_BUCKET: filesBucket.bucketName,
@@ -393,6 +529,7 @@ export class StreaklyStack extends cdk.Stack {
         devicesRegister,
         devicesUnregister,
         ...aiFunctions,
+        dawemAiService,
         streamConsumer,
         reminders,
       ],
@@ -402,10 +539,11 @@ export class StreaklyStack extends cdk.Stack {
 
     // ---- Outputs ----
     new cdk.CfnOutput(this, "ApiUrl", { value: api.apiEndpoint });
+    new cdk.CfnOutput(this, "AiServiceUrl", { value: effectiveAiServiceUrl });
     new cdk.CfnOutput(this, "UserPoolId", { value: userPool.userPoolId });
     new cdk.CfnOutput(this, "UserPoolClientId", { value: userPoolClient.userPoolClientId });
     new cdk.CfnOutput(this, "FilesBucket", { value: filesBucket.bucketName });
-    new cdk.CfnOutput(this, "AiConfigured", { value: aiServiceUrl ? "yes" : "no" });
+    new cdk.CfnOutput(this, "AiConfigured", { value: geminiApiKey || groqApiKey || openrouterApiKey || aiServiceUrl ? "yes" : "no" });
     new cdk.CfnOutput(this, "PushConfigured", { value: platformAppArn ? "yes" : "no" });
   }
 }
